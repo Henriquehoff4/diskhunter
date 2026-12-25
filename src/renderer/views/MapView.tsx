@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY_NAMES, formatBytes, formatDate } from '../../shared/format';
+import { categoryName, formatBytes, formatDate } from '../../shared/format';
 import { FLAG, type Item, type StatsPayload } from '../../shared/types';
 import { Treemap } from '../components/Treemap';
 import { CatDot, Icon, VirtualList } from '../components/ui';
 import { api, useApp } from '../state';
+import { t } from '../../shared/i18n';
 
 export function MapView() {
   const app = useApp();
@@ -44,8 +45,8 @@ export function MapView() {
   return (
     <div className="map-page">
       <div className="map-bar">
-        <button type="button" className="icon-button" onClick={up} disabled={chain.length <= 1} aria-label="Subir uma pasta" title="Subir uma pasta (Backspace)"><Icon name="up" /></button>
-        <nav className="crumbs" aria-label="Caminho no mapa">
+        <button type="button" className="icon-button" onClick={up} disabled={chain.length <= 1} aria-label={t('Go up one folder')} title={t('Go up one folder (Backspace)')}><Icon name="up" /></button>
+        <nav className="crumbs" aria-label={t('Path on the map')}>
           {chain.map((item, index) => (
             <span key={item.id} className="crumb">
               {index > 0 && <Icon name="chevron" size={12} />}
@@ -54,9 +55,9 @@ export function MapView() {
           ))}
         </nav>
         <span className="num map-total">{formatBytes(total)}</span>
-        <div className="metric" role="group" aria-label="Medida do mapa">
-          <button type="button" className={!app.logical ? 'is-on' : ''} aria-pressed={!app.logical} onClick={() => void app.updateSettings({ metric: 'alloc' })} title="Espaço realmente ocupado no disco">Em disco</button>
-          <button type="button" className={app.logical ? 'is-on' : ''} aria-pressed={app.logical} onClick={() => void app.updateSettings({ metric: 'size' })} title="Tamanho nominal, incluindo arquivos só na nuvem">Tamanho</button>
+        <div className="metric" role="group" aria-label={t('Map measure')}>
+          <button type="button" className={!app.logical ? 'is-on' : ''} aria-pressed={!app.logical} onClick={() => void app.updateSettings({ metric: 'alloc' })} title={t('Space actually taken up on the disk')}>{t('On disk')}</button>
+          <button type="button" className={app.logical ? 'is-on' : ''} aria-pressed={app.logical} onClick={() => void app.updateSettings({ metric: 'size' })} title={t('Nominal size, including cloud-only files')}>{t('Size')}</button>
         </div>
       </div>
       <div className="map-body">
@@ -71,18 +72,18 @@ export function MapView() {
             onUp={up}
             onSelect={app.inspect}
           />
-          <ul className="legend map-legend" aria-label="Filtrar cor por tipo de arquivo">
+          <ul className="legend map-legend" aria-label={t('Filter color by file type')}>
             {categories.map((c) => (
               <li key={c.cat}>
                 <button type="button" className={`legend-item${highlight === c.cat ? ' is-on' : ''}`} aria-pressed={highlight === c.cat} onClick={() => setHighlight(highlight === c.cat ? null : c.cat)}>
                   <CatDot cat={c.cat} />
-                  <span>{CATEGORY_NAMES[c.cat]}</span>
+                  <span>{categoryName(c.cat)}</span>
                 </button>
               </li>
             ))}
           </ul>
         </div>
-        <section className="map-list" aria-label="Conteúdo da pasta atual">
+        <section className="map-list" aria-label={t('Content of the current folder')}>
           <VirtualList
             count={children.length}
             rowHeight={42}
@@ -109,7 +110,7 @@ export function MapView() {
               return (
                 <div
                   className={`list-row${isActive ? ' is-active' : ''}${app.inspected === item.id ? ' is-inspected' : ''}`}
-                  title={`${item.name}, modificado em ${formatDate(item.mtime)}`}
+                  title={t('{0}, modified on {1}', item.name, formatDate(item.mtime))}
                   onClick={() => { setActive(index); app.inspect(item.id); }}
                   onDoubleClick={() => (isDir && item.children > 0 ? app.setMapRoot(item.id) : void api.reveal(item.id))}
                 >

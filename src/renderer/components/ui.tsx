@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CATEGORY_NAMES, formatBytes } from '../../shared/format';
+import { categoryName, formatBytes } from '../../shared/format';
 import { CATEGORY_COLORS } from '../state';
 
 const paths: Record<string, ReactNode> = {
@@ -96,13 +96,13 @@ export function CategoryLegend({ items, onPick }: { items: { cat: number; bytes:
           {onPick ? (
             <button type="button" className="legend-item" onClick={() => onPick(item.cat)}>
               <CatDot cat={item.cat} />
-              <span>{CATEGORY_NAMES[item.cat]}</span>
+              <span>{categoryName(item.cat)}</span>
               <span className="num muted">{formatBytes(item.bytes)}</span>
             </button>
           ) : (
             <span className="legend-item">
               <CatDot cat={item.cat} />
-              <span>{CATEGORY_NAMES[item.cat]}</span>
+              <span>{categoryName(item.cat)}</span>
               <span className="num muted">{formatBytes(item.bytes)}</span>
             </span>
           )}

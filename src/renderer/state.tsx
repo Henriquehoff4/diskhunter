@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CleanupPayload, DiskHunterApi, DupProgress, DupSummary, EngineEvent, Item, ModelsPayload, QueryFilter, ScanProgress, ScanSummary, Settings } from '../shared/types';
 import { DEFAULT_SETTINGS } from '../shared/types';
+import { t } from '../shared/i18n';
 
 declare global {
   interface Window {
@@ -184,7 +185,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setMarked(new Map());
           setInspected(null);
           setView('home');
-          setScanError('O motor de análise parou e foi reiniciado. Faça a análise de novo.');
+          setScanError(t('The scan engine stopped and was restarted. Scan again.'));
           break;
         case 'engine.up':
           setVersion((v) => v + 1);

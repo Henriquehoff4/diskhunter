@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
-import { CATEGORY_NAMES, formatBytes, formatCount } from '../../shared/format';
+import { categoryName, formatBytes, formatCount } from '../../shared/format';
 import { DEFAULT_LAYOUT, KIND_DIR, KIND_FILE, KIND_REST, buildTree, directChildOf, hitTest, layoutTree, neighbor, type TreeNode } from '../../shared/treemap';
 import type { TreemapPayload } from '../../shared/types';
 import { CATEGORY_COLORS, api, isCancelled } from '../state';
 import { useSize, usePrefersReducedMotion } from './ui';
+import { t } from '../../shared/i18n';
 
 const SURFACE = [19, 18, 23];
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
@@ -74,7 +75,7 @@ function paint(canvas: HTMLCanvasElement, root: TreeNode, width: number, height:
       ctx.fillRect(kid.x, kid.y, w, h);
       if (w >= 44 && h >= 17) {
         ctx.font = '500 11.5px "Public Sans Variable", sans-serif';
-        const name = kid.kind === KIND_REST ? `${formatCount(kid.hidden)} menores` : kid.name;
+        const name = kid.kind === KIND_REST ? t('{0} smaller', formatCount(kid.hidden)) : kid.name;
         ctx.fillStyle = highlight !== null && kid.cat !== highlight && kid.kind === KIND_FILE ? '#8a8c92' : '#ffffff';
         const label = fit(ctx, name, w - 10);
         if (label) ctx.fillText(label, kid.x + 5, kid.y + 10);
@@ -250,8 +251,8 @@ export function Treemap({ rootId, logical, version, highlight, budget = 7000, se
       if (element && target) {
         const nameEl = element.querySelector('.tip-name');
         const metaEl = element.querySelector('.tip-meta');
-        if (nameEl) nameEl.textContent = target.kind === KIND_REST ? `${formatCount(target.hidden)} itens menores` : target.name;
-        if (metaEl) metaEl.textContent = `${formatBytes(target.size)}${target.kind === KIND_FILE ? `, ${CATEGORY_NAMES[target.cat]}` : target.kind === KIND_DIR ? ', pasta' : ''}`;
+        if (nameEl) nameEl.textContent = target.kind === KIND_REST ? t('{0} smaller items', formatCount(target.hidden)) : target.name;
+        if (metaEl) metaEl.textContent = `${formatBytes(target.size)}${target.kind === KIND_FILE ? `, ${categoryName(target.cat)}` : target.kind === KIND_DIR ? t(', folder') : ''}`;
       }
     }
     if (element) {
@@ -328,14 +329,14 @@ export function Treemap({ rootId, logical, version, highlight, budget = 7000, se
     }
   };
 
-  const focusLabel = focused ? `${focused.kind === KIND_REST ? `${formatCount(focused.hidden)} itens menores` : focused.name}, ${formatBytes(focused.size)}` : '';
+  const focusLabel = focused ? `${focused.kind === KIND_REST ? t('{0} smaller items', formatCount(focused.hidden)) : focused.name}, ${formatBytes(focused.size)}` : '';
 
   return (
     <div
       ref={frame}
       className={`treemap${compact ? ' is-compact' : ''}`}
       role="application"
-      aria-label={compact ? 'Mapa do disco. Clique para abrir.' : 'Mapa do disco. Use as setas para percorrer, Enter para entrar na pasta, Espaço para ver detalhes e Backspace para voltar.'}
+      aria-label={compact ? t('Disk map. Click to open.') : t('Disk map. Use the arrow keys to move around, Enter to go into a folder, Space to see details and Backspace to go back.')}
       tabIndex={compact ? -1 : 0}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
@@ -349,9 +350,9 @@ export function Treemap({ rootId, logical, version, highlight, budget = 7000, se
       <canvas ref={overlay} className="treemap-overlay" />
       <div ref={tip} className="treemap-tip" aria-hidden="true"><div className="tip-name" /><div className="tip-meta" /></div>
       <span className="sr-only" aria-live="polite">{focusLabel}</span>
-      {failed && <div className="treemap-state">Não foi possível desenhar o mapa. {failed}</div>}
-      {!failed && !payload && <div className="treemap-state">Montando o mapa</div>}
-      {payload && payload.nodes.length <= 1 && <div className="treemap-state">Esta pasta está vazia.</div>}
+      {failed && <div className="treemap-state">{t('Could not draw the map.')} {failed}</div>}
+      {!failed && !payload && <div className="treemap-state">{t('Building the map')}</div>}
+      {payload && payload.nodes.length <= 1 && <div className="treemap-state">{t('This folder is empty.')}</div>}
     </div>
   );
 }

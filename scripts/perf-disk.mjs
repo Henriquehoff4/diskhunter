@@ -15,7 +15,7 @@ if (!target || process.argv[3] !== '--sim') {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const engine = [
   path.join(root, 'engine', 'publish', 'diskhunter-engine.exe'),
-  path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Release', 'net8.0', 'win-x64', 'diskhunter-engine.exe'),
+  path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Release', 'net10.0', 'win-x64', 'diskhunter-engine.exe'),
 ].find(existsSync);
 if (!engine) {
   console.error('Motor não encontrado. Rode npm run build:engine.');

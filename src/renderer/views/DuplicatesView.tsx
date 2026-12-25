@@ -3,8 +3,9 @@ import { formatBytes, formatCount, formatDate, formatDuration, plural } from '..
 import type { DupGroup, DupPage, Item } from '../../shared/types';
 import { Empty, IconButton, Notice } from '../components/ui';
 import { api, errorText, itemPath, useApp } from '../state';
+import { t } from '../../shared/i18n';
 
-const STAGES = { group: 'Agrupando por tamanho', partial: 'Comparando trechos dos arquivos', hash: 'Calculando SHA-256', verify: 'Conferindo byte a byte' };
+const STAGES = { group: t('Grouping by size'), partial: t('Comparing parts of the files'), hash: t('Calculating SHA-256'), verify: t('Checking byte by byte') };
 const PAGE = 100;
 
 type Strategy = 'oldest' | 'newest' | 'shortest';
@@ -28,9 +29,9 @@ function GroupCard({ group }: { group: DupGroup }) {
   return (
     <li className="dup-group">
       <div className="dup-head">
-        <strong className="num">{plural(group.files.length, 'cópia', 'cópias')}</strong>
-        <span className="num muted">{formatBytes(group.size)} cada</span>
-        <span className="num">{formatBytes(group.wasted)} a recuperar</span>
+        <strong className="num">{plural(group.files.length, t('copy'), t('copies'))}</strong>
+        <span className="num muted">{formatBytes(group.size)} {t('each')}</span>
+        <span className="num">{formatBytes(group.wasted)} {t('to recover')}</span>
         <span className="dup-hash muted" title={`SHA-256 ${group.hash}`}>SHA-256 {group.hash.slice(0, 12)}</span>
       </div>
       <ul className="dup-files">
@@ -44,8 +45,8 @@ function GroupCard({ group }: { group: DupGroup }) {
                 type="checkbox"
                 checked={marked}
                 disabled={blocked}
-                aria-label={`Marcar ${itemPath(file)} para exclusão`}
-                title={blocked ? 'Pelo menos uma cópia precisa ficar.' : undefined}
+                aria-label={t('Mark {0} for deletion', itemPath(file))}
+                title={blocked ? t('At least one copy has to stay.') : undefined}
                 onChange={() => {
                   const selected = new Set(group.files.filter((other) => app.marked.has(other.id)).map((other) => other.id));
                   if (marked) selected.delete(file.id);
@@ -57,8 +58,8 @@ function GroupCard({ group }: { group: DupGroup }) {
                 <span className="truncate-start"><bdi>{itemPath(file)}</bdi></span>
               </button>
               <span className="muted num">{formatDate(file.mtime)}</span>
-              <span className={marked ? 'dup-state is-out' : 'dup-state'}>{marked ? 'Sai' : 'Fica'}</span>
-              <IconButton icon="reveal" label="Mostrar no Explorador" onClick={() => void api.reveal(file.id)} />
+              <span className={marked ? 'dup-state is-out' : 'dup-state'}>{marked ? t('Goes') : t('Stays')}</span>
+              <IconButton icon="reveal" label={t('Show in File Explorer')} onClick={() => void api.reveal(file.id)} />
             </li>
           );
         })}
@@ -110,24 +111,24 @@ export function DuplicatesView() {
     <div className="page">
       <div className="title-row">
         <div>
-          <h1 className="page-title">{page && page.wasted > 0 ? <>Duplicatas ocupam <span className="num">{formatBytes(page.wasted)}</span> à toa</> : 'Duplicatas'}</h1>
-          <p className="page-lead">Só entram aqui arquivos com o mesmo tamanho, o mesmo SHA-256 e conteúdo conferido byte a byte. Links físicos e arquivos só na nuvem ficam de fora.</p>
+          <h1 className="page-title">{page && page.wasted > 0 ? <>{t('Duplicates take up')} <span className="num">{formatBytes(page.wasted)}</span> {t('for nothing')}</> : t('Duplicates')}</h1>
+          <p className="page-lead">{t('Only files with the same size, the same SHA-256 and content checked byte by byte are listed here. Hard links and cloud-only files are left out.')}</p>
         </div>
       </div>
 
       <form className="dup-form" onSubmit={(event) => { event.preventDefault(); void start(); }}>
         <label className="field field-small">
-          <span>Tamanho mínimo (MB)</span>
+          <span>{t('Minimum size (MB)')}</span>
           <input className="input num" inputMode="decimal" value={minSize} onChange={(event) => setMinSize(event.target.value)} disabled={app.dupRunning} />
         </label>
         <label className="check-line">
           <input type="checkbox" checked={includeSystem} onChange={(event) => setIncludeSystem(event.target.checked)} disabled={app.dupRunning} />
-          <span>Incluir pastas do sistema (Windows, Arquivos de Programas)</span>
+          <span>{t('Include system folders (Windows, Program Files)')}</span>
         </label>
         {app.dupRunning ? (
-          <button type="button" className="button" onClick={() => void api.call('dups.cancel')}>Cancelar busca</button>
+          <button type="button" className="button" onClick={() => void api.call('dups.cancel')}>{t('Cancel search')}</button>
         ) : (
-          <button type="submit" className="button is-primary">{page ? 'Procurar de novo' : 'Procurar duplicatas'}</button>
+          <button type="submit" className="button is-primary">{page ? t('Search again') : t('Search for duplicates')}</button>
         )}
       </form>
 
@@ -136,33 +137,33 @@ export function DuplicatesView() {
 
       {app.dupRunning && (
         <div className="dup-progress" role="status">
-          <p>{progress ? STAGES[progress.stage] : 'Começando'}{progress && progress.groups > 0 ? `, ${plural(progress.groups, 'grupo confirmado', 'grupos confirmados')}` : ''}</p>
+          <p>{progress ? STAGES[progress.stage] : t('Starting')}{progress && progress.groups > 0 ? `, ${plural(progress.groups, t('confirmed group'), t('confirmed groups'))}` : ''}</p>
           <div className="progress-track"><span style={{ transform: `scaleX(${ratio})` }} /></div>
-          {progress && <p className="muted num">{formatBytes(progress.bytesDone)} de {formatBytes(progress.bytesTotal)}, {plural(progress.candidates, 'arquivo candidato', 'arquivos candidatos')}</p>}
+          {progress && <p className="muted num">{formatBytes(progress.bytesDone)} {t('of')} {formatBytes(progress.bytesTotal)}, {plural(progress.candidates, t('candidate file'), t('candidate files'))}</p>}
         </div>
       )}
 
       {page && !app.dupRunning && (
         <>
-          {page.cancelled && <Notice tone="warning">A busca foi cancelada. A lista pode estar incompleta.</Notice>}
-          {page.skipped > 0 && <Notice tone="warning">{plural(page.skipped, 'arquivo não pôde ser lido e ficou', 'arquivos não puderam ser lidos e ficaram')} de fora, ou mudou durante a busca.</Notice>}
+          {page.cancelled && <Notice tone="warning">{t('The search was cancelled. The list may be incomplete.')}</Notice>}
+          {page.skipped > 0 && <Notice tone="warning">{plural(page.skipped, t('file could not be read and was left'), t('files could not be read and were left'))} {t('out, or changed during the search.')}</Notice>}
           {page.items.length === 0 ? (
-            <Empty title="Nenhuma duplicata encontrada">{formatCount(page.scanned)} arquivos candidatos foram conferidos em {formatDuration(page.elapsed)}.</Empty>
+            <Empty title={t('No duplicates found')}>{formatCount(page.scanned)} {t('candidate files were checked in')} {formatDuration(page.elapsed)}.</Empty>
           ) : (
             <>
               <div className="dup-toolbar">
-                <span className="muted num">{plural(page.groups, 'grupo', 'grupos')}, conferido em {formatDuration(page.elapsed)}</span>
+                <span className="muted num">{plural(page.groups, t('group'), t('groups'))}{t(', checked in')} {formatDuration(page.elapsed)}</span>
                 <span className="dup-actions">
-                  <span className="muted">Selecionar automaticamente, mantendo a</span>
-                  <button type="button" className="button" onClick={() => applyStrategy('oldest')}>mais antiga</button>
-                  <button type="button" className="button" onClick={() => applyStrategy('newest')}>mais recente</button>
-                  <button type="button" className="button" onClick={() => applyStrategy('shortest')}>de caminho mais curto</button>
+                  <span className="muted">{t('Select automatically, keeping the')}</span>
+                  <button type="button" className="button" onClick={() => applyStrategy('oldest')}>{t('oldest')}</button>
+                  <button type="button" className="button" onClick={() => applyStrategy('newest')}>{t('newest')}</button>
+                  <button type="button" className="button" onClick={() => applyStrategy('shortest')}>{t('one with the shortest path')}</button>
                 </span>
               </div>
               <ul className="dup-list">
                 {page.items.map((group) => <GroupCard key={group.hash + group.files[0]?.id} group={group} />)}
               </ul>
-              {page.groups > limit && <button type="button" className="button" onClick={() => setLimit(limit + PAGE)}>Mostrar mais grupos</button>}
+              {page.groups > limit && <button type="button" className="button" onClick={() => setLimit(limit + PAGE)}>{t('Show more groups')}</button>}
             </>
           )}
         </>
