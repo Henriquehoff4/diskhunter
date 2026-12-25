@@ -1,0 +1,36 @@
+name: Windows check
+on:
+  push:
+    branches: [windows-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run dist -- --publish never
+      - run: ls release
+      - name: e2e
+        if: always()
+        run: npm run test:e2e
+      - name: packaged
+        if: always()
+        run: npm run test:packaged
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: tests/e2e/out
