@@ -20,8 +20,8 @@ Imagens feitas com dados de exemplo.
 
 Baixe na aba [Releases](https://github.com/Henriquehoff4/diskhunter/releases). Para gerar os arquivos você mesmo, rode `npm run dist` e eles ficam em `release/`.
 
-- `DiskHunter Setup 1.0.0.exe`: instalador (na aba Releases o GitHub mostra como `DiskHunter.Setup.1.0.0.exe`).
-- `DiskHunter-1.0.0-portatil.exe`: não precisa de instalação.
+- `DiskHunter Setup 1.1.0.exe`: instalador (na aba Releases o GitHub mostra como `DiskHunter.Setup.1.1.0.exe`).
+- `DiskHunter-1.1.0-portatil.exe`: não precisa de instalação.
 
 O executável não tem assinatura digital, então o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e "Executar assim mesmo".
 

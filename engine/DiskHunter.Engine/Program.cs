@@ -154,7 +154,7 @@ public sealed class Server
     {
         switch (command)
         {
-            case "ping": w.WriteStartObject(); w.WriteString("version", "1.0.0"); w.WriteEndObject(); break;
+            case "ping": w.WriteStartObject(); w.WriteString("version", "1.1.0"); w.WriteEndObject(); break;
             case "cancel": CancelRequest(args, w); break;
             case "drives.list": DrivesList(w); break;
             case "scan.start": ScanStart(args, w); break;
