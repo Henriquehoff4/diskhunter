@@ -1,29 +1,35 @@
 # DiskHunter
 
-Analisador de disco para Windows 11: mostra para onde o espaço foi, acha duplicatas confirmadas por conteúdo, caches, instaladores esquecidos e modelos de IA, compara análises ao longo do tempo e ajuda a liberar espaço sem apagar nada sem a sua confirmação.
+[![CI](https://github.com/Henriquehoff4/diskhunter/actions/workflows/ci.yml/badge.svg)](https://github.com/Henriquehoff4/diskhunter/actions/workflows/ci.yml)
 
-## Capturas de tela
+[Português](README.pt-BR.md)
 
-![Visão geral do disco, com o mapa e a limpeza recomendada](docs/screenshots/visao-geral.png)
+A disk space analyzer for Windows 11. It shows where the space went, finds duplicates by comparing their content, and points out caches, forgotten installers and AI models. It also compares scans over time. Nothing is deleted without your confirmation.
 
-![Mapa do disco em treemap](docs/screenshots/mapa-do-disco.png)
+The interface is in English and Brazilian Portuguese, and follows the language of Windows.
 
-![Tela de limpeza, com o nível de risco de cada item](docs/screenshots/limpeza.png)
+## Screenshots
 
-Imagens feitas com dados de exemplo.
+![Disk overview, with the map and the recommended cleanup](docs/screenshots/en/overview.png)
 
-## Instalar
+![Treemap of the disk](docs/screenshots/en/disk-map.png)
 
-Baixe na aba [Releases](https://github.com/Henriquehoff4/diskhunter/releases). Para gerar os arquivos você mesmo, rode `npm run dist` e eles ficam em `release/`.
+![Cleanup screen, with the risk level of each item](docs/screenshots/en/cleanup.png)
 
-- `DiskHunter Setup 1.0.0.exe`: instalador (na aba Releases o GitHub mostra como `DiskHunter.Setup.1.0.0.exe`).
-- `DiskHunter-1.0.0-portatil.exe`: não precisa de instalação.
+Taken with sample data.
 
-O executável não tem assinatura digital, então o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e "Executar assim mesmo".
+## Install
 
-## Desenvolver
+Download it from [Releases](https://github.com/Henriquehoff4/diskhunter/releases):
 
-Requisitos: Windows, Node 22 ou mais novo, .NET SDK 8.
+- `DiskHunter.Setup.1.1.0.exe`: installer.
+- `DiskHunter-1.1.0-portatil.exe`: portable, nothing to install.
+
+The executable is not code signed, so SmartScreen may warn you the first time. Choose "More info" and then "Run anyway".
+
+## Build from source
+
+You need Windows, Node.js 22 or newer and the .NET 10 SDK.
 
 ```
 npm install
@@ -32,42 +38,44 @@ dotnet build engine/DiskHunter.Engine -c Release
 npm start
 ```
 
-| Comando | O que faz |
+| Command | What it does |
 | --- | --- |
-| `npm run typecheck` | Verifica tipos |
-| `npm test` | Testes de proteção, exclusão, treemap, relatórios e formatos |
-| `npm run test:engine` | Testes do motor em .NET, com arquivos temporários pequenos |
-| `npm run test:e2e` | App real com fixtures temporárias e dados simulados |
-| `npm run perf:disk -- D:\ --sim` | Opcional. Mede o desempenho em um disco real. Nunca roda nas suítes |
-| `npm run dist` | Gera o instalador e a versão portátil |
+| `npm run typecheck` | Checks the TypeScript types |
+| `npm test` | Tests protection, deletion, treemap, reports and formatting |
+| `npm run test:engine` | Engine tests, with small temporary files |
+| `npm run test:e2e` | The real app, with temporary files and simulated data |
+| `npm run perf:disk -- D:\ --sim` | Optional. Measures performance on a real disk. Never runs in the test suites |
+| `npm run dist` | Builds the installer and the portable version into `release/` |
 
-## Testes
+Tests that need millions of files use the engine's synthetic generator, which only exists with `DISKHUNTER_TEST=1` and creates no files on disk. The end-to-end test sends one tiny file to the real Recycle Bin to exercise that path. You can delete `e2e-diskhunter-pode-apagar.bin` from the Recycle Bin at any time.
 
-Cada teste tem limite de 30 segundos e a suíte normal cabe em 2 minutos. Cenários de milhões de arquivos usam o gerador sintético do motor, que só existe com `DISKHUNTER_TEST=1`, e não criam arquivos no disco. O teste de ponta a ponta leva um arquivo minúsculo de teste para a Lixeira de verdade para exercitar esse caminho: o item `e2e-diskhunter-pode-apagar.bin` pode ser apagado da Lixeira a qualquer momento.
+## Architecture
 
-## Arquitetura
+- **Engine** (`engine/`): a separate .NET 10 process that exchanges NDJSON over stdin and stdout. It reads folders with `NtQueryDirectoryFile` on several threads, does not follow junctions or symbolic links, counts hard links once and never opens cloud-only files.
+- **Main process** (`src/main`): the bridge to the engine, with a fixed list of allowed commands. It also handles deletion, previews and export.
+- **Interface** (`src/renderer`): React with no access to Node. It only sends item identifiers, never paths to delete.
 
-- **Motor** (`engine/`): processo .NET 8 separado, que fala NDJSON por stdin e stdout. Lê diretórios com `NtQueryDirectoryFile` em várias threads, sem seguir junções ou links simbólicos, conta links físicos uma única vez e nunca abre arquivos só na nuvem.
-- **Processo principal** (`src/main`): ponte com o motor, lista fixa de comandos permitidos, exclusão, protocolo de pré-visualização e exportação.
-- **Interface** (`src/renderer`): React sem acesso a Node. Envia só identificadores de itens, nunca caminhos a excluir.
+## How deletion is protected
 
-## Como a exclusão é protegida
+1. The interface asks for a plan using identifiers. The main process checks each item against the protected areas (`src/shared/protected.ts`) and returns a single-use token.
+2. You review the list and confirm. Permanent deletion also asks you to type EXCLUIR ("delete") and shows a native dialog. It is only offered for items the Recycle Bin refused.
+3. Right before deleting, each item is checked again: real path, type, size and date. Duplicates are compared byte by byte with the copy that stays. If anything changed, the item is left alone.
+4. Everything is recorded in `history.jsonl`, in the app's data folder.
 
-1. A interface pede um plano com identificadores. O processo principal confere cada item contra as áreas protegidas (`src/shared/protected.ts`) e devolve um token de uso único.
-2. A pessoa revisa a lista e confirma. Exclusão permanente pede também a palavra EXCLUIR e um diálogo nativo, e só é oferecida para o que a Lixeira recusou.
-3. Na hora de excluir, cada item é conferido de novo: caminho real, tipo, tamanho e data. Duplicatas são comparadas byte a byte com a cópia que fica. Se algo mudou, o item não é tocado.
-4. Tudo fica registrado em `history.jsonl`, na pasta de dados do aplicativo.
+## Known limitations
 
-## Limitações conhecidas
+- Windows only. Network drives work, but the Recycle Bin may refuse items on them.
+- Hard links that existed before the scan are only recognized on NTFS, where Windows reports the file identifier.
+- Search and ranking show up to 20,000 results per query. Narrow the filters to see the rest.
+- The growth comparison keeps folders of 1 MB or more, plus the first two levels.
+- Each cleanup rule lists up to 500 items, the largest ones.
+- A folder's date does not always reflect when its content was last used.
+- The space only comes back once you empty the Recycle Bin.
 
-- Só Windows. Discos de rede funcionam, mas a Lixeira pode recusar itens neles.
-- Links físicos anteriores à análise só são reconhecidos em NTFS, onde o Windows informa o identificador do arquivo.
-- A busca e o ranking mostram até 20 mil resultados por consulta; refine os filtros para ver o restante.
-- A comparação de crescimento guarda pastas a partir de 1 MB e os dois primeiros níveis.
-- Cada regra de limpeza lista até 500 itens, os maiores.
-- A data de uma pasta nem sempre reflete o uso real do conteúdo.
-- O espaço só volta ao esvaziar a Lixeira.
+## Contributing
 
-## Licença
+Issues and pull requests are welcome, in English or Portuguese. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-MIT. Veja `LICENSE`.
+## License
+
+MIT. See [LICENSE](LICENSE).

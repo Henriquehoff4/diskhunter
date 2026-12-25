@@ -154,7 +154,7 @@ public sealed class Server
     {
         switch (command)
         {
-            case "ping": w.WriteStartObject(); w.WriteString("version", "1.0.0"); w.WriteEndObject(); break;
+            case "ping": w.WriteStartObject(); w.WriteString("version", "1.1.0"); w.WriteEndObject(); break;
             case "cancel": CancelRequest(args, w); break;
             case "drives.list": DrivesList(w); break;
             case "scan.start": ScanStart(args, w); break;
@@ -181,7 +181,7 @@ public sealed class Server
         }
     }
 
-    private NodeStore Require() => _store ?? throw new EngineError("no-scan", "Nenhuma análise carregada.");
+    private NodeStore Require() => _store ?? throw new EngineError("no-scan", Lang.Pick("No scan loaded.", "Nenhuma análise carregada."));
 
     private void CancelRequest(JsonElement args, Utf8JsonWriter w)
     {
@@ -226,7 +226,7 @@ public sealed class Server
 
     private void ScanStart(JsonElement args, Utf8JsonWriter w)
     {
-        if (_scanTask is { IsCompleted: false }) throw new EngineError("busy", "Já existe uma análise em andamento.");
+        if (_scanTask is { IsCompleted: false }) throw new EngineError("busy", Lang.Pick("A scan is already in progress.", "Já existe uma análise em andamento."));
         _dupCts?.Cancel();
         var requested = args.GetProperty("path").GetString() ?? "";
         var excludes = args.TryGetProperty("excludes", out var ex) && ex.ValueKind == JsonValueKind.Array ? ex.EnumerateArray().Select(e => e.GetString() ?? "").Where(e => e.Length > 0).ToArray() : Array.Empty<string>();
@@ -248,7 +248,7 @@ public sealed class Server
         else
         {
             path = Path.GetFullPath(requested);
-            if (!Directory.Exists(Native.LongPath(path))) throw new EngineError("not-found", "Esta pasta não existe ou não está acessível.");
+            if (!Directory.Exists(Native.LongPath(path))) throw new EngineError("not-found", Lang.Pick("This folder does not exist or cannot be accessed.", "Esta pasta não existe ou não está acessível."));
             source = new NtDirectorySource();
             var isDrive = path.TrimEnd('\\').Length == 2;
             if (path.Length >= 2 && path[1] == ':')
@@ -411,7 +411,7 @@ public sealed class Server
 
     private static int ValidId(NodeStore store, int id)
     {
-        if (id < 0 || id >= store.Count || (store[id].Flags & NodeFlags.Deleted) != 0) throw new EngineError("gone", "Este item não está mais na análise.");
+        if (id < 0 || id >= store.Count || (store[id].Flags & NodeFlags.Deleted) != 0) throw new EngineError("gone", Lang.Pick("This item is no longer in the scan.", "Este item não está mais na análise."));
         return id;
     }
 
@@ -812,7 +812,7 @@ public sealed class Server
     private void DupsStart(JsonElement args, Utf8JsonWriter w)
     {
         var store = Require();
-        if (_dupTask is { IsCompleted: false }) throw new EngineError("busy", "A busca de duplicatas já está em andamento.");
+        if (_dupTask is { IsCompleted: false }) throw new EngineError("busy", Lang.Pick("The search for duplicates is already in progress.", "A busca de duplicatas já está em andamento."));
         var hdd = Native.HasSeekPenalty(store.RootPath);
         var options = new DupOptions
         {

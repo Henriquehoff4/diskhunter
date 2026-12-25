@@ -3,6 +3,12 @@ import { formatBytes, formatDateTime, formatDelta, formatRelative } from '../../
 import type { GrowthPayload, Snapshot } from '../../shared/types';
 import { Empty, IconButton, Notice, useSize } from '../components/ui';
 import { api, errorText, useApp } from '../state';
+import { t } from '../../shared/i18n';
+
+function sinceText(time: number): string {
+  const relative = formatRelative(time);
+  return t('compared to {0}', relative === t('just now') ? t('moments ago') : relative);
+}
 
 function HistoryChart({ snapshots, base, target }: { snapshots: Snapshot[]; base: string; target: string }) {
   const [ref, size] = useSize<HTMLDivElement>();
@@ -31,7 +37,7 @@ function HistoryChart({ snapshots, base, target }: { snapshots: Snapshot[]; base
         width={width}
         height={height}
         role="img"
-        aria-label={`Espaço em disco ao longo de ${points.length} análises, de ${formatBytes(points[0].alloc)} a ${formatBytes(points[points.length - 1].alloc)}`}
+        aria-label={t('Disk space over {0} scans, from {1} to {2}', points.length, formatBytes(points[0].alloc), formatBytes(points[points.length - 1].alloc))}
         onMouseMove={(event) => {
           const rect = svg.current?.getBoundingClientRect();
           if (!rect || points.length === 0) return;
@@ -119,10 +125,10 @@ export function GrowthView() {
     if (app.summary && path.toLowerCase().startsWith(app.summary.path.replace(/\\$/, '').toLowerCase())) {
       void api.call<number | null>('node.find', { path }).then((id) => {
         if (id !== null) app.openMap(id);
-        else app.toast('Esta pasta não está na análise atual.');
+        else app.toast(t('This folder is not in the current scan.'));
       });
     } else {
-      app.toast('Analise este disco para abrir a pasta no mapa.');
+      app.toast(t('Scan this disk to open the folder on the map.'));
     }
   };
 
@@ -133,23 +139,23 @@ export function GrowthView() {
       <div className="title-row">
         <div>
           <h1 className="page-title">
-            {data ? <>{net >= 0 ? 'Cresceu' : 'Encolheu'} <span className="num">{formatBytes(Math.abs(net))}</span> {formatRelative(data.base.time).replace('agora mesmo', 'há instantes')}</> : 'Crescimento'}
+            {data ? <>{net >= 0 ? t('Grew') : t('Shrank')} <span className="num">{formatBytes(Math.abs(net))}</span> {sinceText(data.base.time)}</> : t('Growth')}
           </h1>
-          <p className="page-lead">Cada análise completa fica guardada no seu computador. Compare duas para ver onde o espaço foi parar. Pastas abaixo de 1 MB não entram.</p>
+          <p className="page-lead">{t('Every complete scan is saved on your computer. Compare two of them to see where the space went. Folders under 1 MB are left out.')}</p>
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {roots.length > 1 && (
         <label className="field field-select">
-          <span>Local</span>
+          <span>{t('Location')}</span>
           <select className="input" value={root ?? ''} onChange={(event) => setRoot(event.target.value)}>
             {roots.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
       )}
       {snapshots !== null && !enough && (
-        <Empty title={snapshots.length === 1 ? 'Só há uma análise deste local' : 'Ainda não há análises para comparar'}>
-          Faça outra análise completa mais tarde. O DiskHunter compara as duas e mostra quais pastas mudaram.
+        <Empty title={snapshots.length === 1 ? t('There is only one scan of this location') : t('There are no scans to compare yet')}>
+          {t('Run another complete scan later. DiskHunter compares the two and shows which folders changed.')}
         </Empty>
       )}
       {enough && snapshots && (
@@ -157,25 +163,25 @@ export function GrowthView() {
           <HistoryChart snapshots={snapshots} base={baseId} target={targetId} />
           <div className="compare-row">
             <label className="field field-select">
-              <span>Comparar de</span>
+              <span>{t('Compare from')}</span>
               <select className="input" value={baseId} onChange={(event) => setBaseId(event.target.value)}>
                 {snapshots.map((s) => <option key={s.id} value={s.id}>{formatDateTime(s.time)}, {formatBytes(s.alloc)}</option>)}
               </select>
             </label>
             <label className="field field-select">
-              <span>Até</span>
+              <span>{t('To')}</span>
               <select className="input" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
                 {snapshots.map((s) => <option key={s.id} value={s.id}>{formatDateTime(s.time)}, {formatBytes(s.alloc)}</option>)}
               </select>
             </label>
           </div>
-          {baseId === targetId && <p className="muted">Escolha duas análises diferentes.</p>}
-          {data && data.items.length === 0 && <Empty title="Nada mudou de forma relevante">Nenhuma pasta variou mais de 1 MB entre as duas análises.</Empty>}
+          {baseId === targetId && <p className="muted">{t('Choose two different scans.')}</p>}
+          {data && data.items.length === 0 && <Empty title={t('Nothing changed significantly')}>{t('No folder changed by more than 1 MB between the two scans.')}</Empty>}
           {data && data.items.length > 0 && (
             <div className="table-scroll">
               <table className="data-table growth-table">
                 <thead>
-                  <tr><th scope="col">Pasta</th><th scope="col">Situação</th><th scope="col" className="is-right">Antes</th><th scope="col" className="is-right">Depois</th><th scope="col" className="is-right">Variação</th><th scope="col"><span className="sr-only">Ações</span></th></tr>
+                  <tr><th scope="col">{t('Folder')}</th><th scope="col">{t('Status')}</th><th scope="col" className="is-right">{t('Before')}</th><th scope="col" className="is-right">{t('After')}</th><th scope="col" className="is-right">{t('Change')}</th><th scope="col"><span className="sr-only">{t('Actions')}</span></th></tr>
                 </thead>
                 <tbody>
                   {data.items.slice(0, 300).map((item) => (
@@ -186,11 +192,11 @@ export function GrowthView() {
                           <span className={`growth-bar ${item.delta > 0 ? 'is-up' : 'is-down'}`} aria-hidden="true"><span style={{ transform: `scaleX(${Math.abs(item.delta) / maxDelta})` }} /></span>
                         </div>
                       </td>
-                      <td className="muted">{item.status === 'new' ? 'Nova' : item.status === 'removed' ? 'Removida' : 'Alterada'}</td>
+                      <td className="muted">{item.status === 'new' ? t('New') : item.status === 'removed' ? t('Removed') : t('Changed')}</td>
                       <td className="is-right num muted">{formatBytes(item.before)}</td>
                       <td className="is-right num muted">{formatBytes(item.after)}</td>
                       <td className={`is-right num ${item.delta > 0 ? 'delta-up' : 'delta-down'}`}>{formatDelta(item.delta)}</td>
-                      <td><IconButton icon="reveal" label="Mostrar no Explorador" onClick={() => void api.revealPath(item.path).then((found) => { if (!found) app.toast('Esta pasta não está na análise atual. Analise este local de novo.'); })} /></td>
+                      <td><IconButton icon="reveal" label={t('Show in File Explorer')} onClick={() => void api.revealPath(item.path).then((found) => { if (!found) app.toast(t('This folder is not in the current scan. Scan this location again.')); })} /></td>
                     </tr>
                   ))}
                 </tbody>

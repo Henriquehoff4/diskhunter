@@ -41,7 +41,7 @@ const guard = setTimeout(() => {
 
 const app = await electron.launch({
   executablePath: exe,
-  args: [`--user-data-dir=${userData}`],
+  args: [`--user-data-dir=${userData}`, '--lang=pt-BR'],
   timeout: 20000,
   env: { ...process.env, DISKHUNTER_TEST: '1', DISKHUNTER_AUTO_CONFIRM: '1', DISKHUNTER_EXPORT_DIR: base, DISKHUNTER_USER_DATA: path.join(base, 'ignorar') },
 });

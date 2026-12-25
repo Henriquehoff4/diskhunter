@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { checkDeletable, type GuardEnv } from '../shared/protected';
 import { FLAG, type DeleteOutcome, type DeletePlan, type DeleteProgress, type DeleteRequest, type HistoryEntry, type NodeInfo, type PlanEntry } from '../shared/types';
+import { t } from '../shared/i18n';
 
 export interface DeletionDeps {
   describe(ids: number[]): Promise<NodeInfo[]>;
@@ -57,7 +58,7 @@ export class DeletionService {
 
   async plan(request: DeleteRequest): Promise<DeletePlan> {
     const ids = [...new Set(request.ids)].filter((id) => Number.isInteger(id) && id > 0);
-    if (ids.length === 0 || ids.length > MAX_ITEMS) throw new Error('A seleção está vazia ou grande demais.');
+    if (ids.length === 0 || ids.length > MAX_ITEMS) throw new Error(t('The selection is empty or too large.'));
     const keep = request.keep ?? {};
     const keeperIds = [...new Set(Object.values(keep))].filter((id) => Number.isInteger(id) && !ids.includes(id));
     const infos = await this.deps.describe([...ids, ...keeperIds]);
@@ -72,7 +73,7 @@ export class DeletionService {
     for (const id of ids) {
       const info = map.get(id);
       if (!info || info.gone) {
-        entries.push({ id, path: '', name: `Item ${id}`, bytes: 0, isDir: false, files: 0, status: 'refused', reason: 'Já não existe na análise.' });
+        entries.push({ id, path: '', name: t('Item {0}', id), bytes: 0, isDir: false, files: 0, status: 'refused', reason: t('No longer in the scan.') });
         continue;
       }
       const isDir = (info.flags & FLAG.dir) !== 0;
@@ -102,20 +103,20 @@ export class DeletionService {
   }
 
   private refusal(info: NodeInfo, env: GuardEnv, keeper: number | undefined, nodes: Map<number, NodeInfo>, selected: Set<number>, dirs: string[]): string | null {
-    if (info.lossy) return 'O nome tem caracteres inválidos. Exclua pelo Explorador de Arquivos.';
-    if ((info.flags & FLAG.link) !== 0) return 'É um link para outra pasta. Remova pelo Explorador de Arquivos.';
+    if (info.lossy) return t('The name has invalid characters. Delete it in File Explorer.');
+    if ((info.flags & FLAG.link) !== 0) return t('It is a link to another folder. Remove it in File Explorer.');
     const guard = checkDeletable(info.path, env);
     if (!guard.ok) return guard.reason;
-    if (info.incomplete) return 'A análise não leu tudo dentro desta pasta, então o conteúdo real é desconhecido. Exclua pelo Explorador de Arquivos.';
+    if (info.incomplete) return t('The scan could not read everything in this folder, so its real content is unknown. Delete it in File Explorer.');
     if (keeper !== undefined) {
-      if (selected.has(keeper)) return 'A cópia que deveria ficar também está selecionada.';
+      if (selected.has(keeper)) return t('The copy that should stay is also selected.');
       const kept = nodes.get(keeper);
-      if (!kept || kept.gone || (kept.flags & (FLAG.dir | FLAG.link)) !== 0) return 'A cópia que deveria ficar não está mais disponível.';
+      if (!kept || kept.gone || (kept.flags & (FLAG.dir | FLAG.link)) !== 0) return t('The copy that should stay is no longer available.');
       const keptPath = kept.path.toLowerCase();
-      if (dirs.some((dir) => keptPath.startsWith(`${dir}\\`))) return 'A cópia que deveria ficar está dentro de uma pasta selecionada.';
+      if (dirs.some((dir) => keptPath.startsWith(`${dir}\\`))) return t('The copy that should stay is inside a selected folder.');
     }
     const lower = info.path.toLowerCase();
-    if (dirs.some((dir) => lower !== dir && lower.startsWith(`${dir}\\`))) return 'Já incluído na pasta selecionada acima dele.';
+    if (dirs.some((dir) => lower !== dir && lower.startsWith(`${dir}\\`))) return t('Already included in the selected folder above it.');
     return null;
   }
 
@@ -125,8 +126,8 @@ export class DeletionService {
 
   async run(token: string, confirmPermanent: (plan: DeletePlan) => Promise<boolean>, onProgress: (progress: DeleteProgress) => void): Promise<DeleteOutcome> {
     const stored = this.plans.get(token);
-    if (!stored) throw new Error('Esta confirmação expirou. Revise a seleção de novo.');
-    if (this.running) throw new Error('Já existe uma exclusão em andamento.');
+    if (!stored) throw new Error(t('This confirmation has expired. Review the selection again.'));
+    if (this.running) throw new Error(t('A deletion is already in progress.'));
     this.plans.delete(token);
     const { plan, infos, keep } = stored;
     if (plan.permanent && !(await confirmPermanent(plan))) {
@@ -178,35 +179,35 @@ export class DeletionService {
   private async precheck(info: NodeInfo, keeper: NodeInfo | undefined, permanent: boolean): Promise<string | null> {
     if (keeper) {
       const same = await this.deps.verifyDuplicate(keeper.id, info.id);
-      if (!same) return 'A cópia mantida já não é idêntica. Nada foi excluído.';
+      if (!same) return t('The copy being kept is no longer identical. Nothing was deleted.');
     }
     let real: string;
     try {
       real = await this.deps.realPath(info.path);
     } catch {
-      return 'O item não existe mais neste caminho.';
+      return t('The item no longer exists at this path.');
     }
     const guard = checkDeletable(real, this.deps.guardEnv());
     if (!guard.ok) return guard.reason;
 
     const stat = await this.deps.stat(info.path);
-    if (stat.isLink) return 'O item virou um link desde a análise.';
+    if (stat.isLink) return t('The item became a link since the scan.');
     const isDir = (info.flags & FLAG.dir) !== 0;
-    if (stat.isDirectory !== isDir) return 'O item mudou de tipo desde a análise.';
+    if (stat.isDirectory !== isDir) return t('The item changed type since the scan.');
     if (!isDir) {
-      if (stat.size !== info.rawSize) return 'O arquivo mudou de tamanho desde a análise. Analise de novo.';
-      if (Math.abs(stat.mtimeMs / 1000 - info.mtime) > 2) return 'O arquivo foi alterado desde a análise. Analise de novo.';
+      if (stat.size !== info.rawSize) return t('The file changed size since the scan. Scan again.');
+      if (Math.abs(stat.mtimeMs / 1000 - info.mtime) > 2) return t('The file was modified since the scan. Scan again.');
     }
-    if (isDir && permanent && (await this.deps.countFiles(info.path)) !== info.files) return 'A pasta mudou desde a análise. Analise de novo.';
+    if (isDir && permanent && (await this.deps.countFiles(info.path)) !== info.files) return t('The folder changed since the scan. Scan again.');
     if (keeper) {
       try {
         const keptStat = await this.deps.stat(keeper.path);
-        if (keptStat.isLink || keptStat.isDirectory) return 'A cópia mantida virou um link desde a análise. Nada foi excluído.';
+        if (keptStat.isLink || keptStat.isDirectory) return t('The copy being kept became a link since the scan. Nothing was deleted.');
         const keptReal = await this.deps.realPath(keeper.path);
-        if (keptReal.toLowerCase() === real.toLowerCase()) return 'A cópia mantida aponta para o mesmo arquivo. Nada foi excluído.';
-        if (stat.fileKey && stat.fileKey === keptStat.fileKey) return 'A cópia mantida é o mesmo arquivo no disco. Nada foi excluído.';
+        if (keptReal.toLowerCase() === real.toLowerCase()) return t('The copy being kept points to the same file. Nothing was deleted.');
+        if (stat.fileKey && stat.fileKey === keptStat.fileKey) return t('The copy being kept is the same file on disk. Nothing was deleted.');
       } catch {
-        return 'A cópia mantida não está mais acessível. Nada foi excluído.';
+        return t('The copy being kept can no longer be reached. Nothing was deleted.');
       }
     }
     return null;
@@ -215,9 +216,9 @@ export class DeletionService {
 
 function friendly(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  if (/EBUSY|in use|being used|sharing violation/i.test(message)) return 'Está em uso por outro programa.';
-  if (/EPERM|EACCES|access is denied|acesso negado/i.test(message)) return 'Sem permissão. Tente abrir o DiskHunter como administrador.';
-  if (/Failed to (parse path|create FileOp)|recycle|trash/i.test(message)) return 'A Lixeira não aceitou este item. Ele não foi alterado.';
-  if (/ENOENT/.test(message)) return 'O item não existe mais neste caminho.';
+  if (/EBUSY|in use|being used|sharing violation/i.test(message)) return t('In use by another program.');
+  if (/EPERM|EACCES|access is denied|acesso negado/i.test(message)) return t('No permission. Try opening DiskHunter as administrator.');
+  if (/Failed to (parse path|create FileOp)|recycle|trash/i.test(message)) return t('The Recycle Bin did not accept this item. It was not changed.');
+  if (/ENOENT/.test(message)) return t('The item no longer exists at this path.');
   return message.length > 160 ? `${message.slice(0, 157)}...` : message;
 }

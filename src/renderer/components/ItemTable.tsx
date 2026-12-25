@@ -3,6 +3,7 @@ import { formatBytes, formatDate, formatCount } from '../../shared/format';
 import { FLAG, type Item, type QueryFilter, type QueryPage } from '../../shared/types';
 import { api, errorText, isCancelled, useApp } from '../state';
 import { CatDot, Empty, Icon, IconButton, VirtualList } from './ui';
+import { t } from '../../shared/i18n';
 
 const PAGE = 200;
 
@@ -74,7 +75,7 @@ export function ItemTable({ filter, label, onSort, emptyTitle, emptyText }: Prop
   };
 
   const sortButton = (key: NonNullable<QueryFilter['sort']>, text: string, right?: boolean) => (
-    <button type="button" className={`th-button${right ? ' is-right' : ''}${filter.sort === key ? ' is-sorted' : ''}`} onClick={() => onSort?.(key)} aria-label={`Ordenar por ${text}${filter.sort === key ? (filter.asc ? ', crescente' : ', decrescente') : ''}`}>
+    <button type="button" className={`th-button${right ? ' is-right' : ''}${filter.sort === key ? ' is-sorted' : ''}`} onClick={() => onSort?.(key)} aria-label={t('Sort by {0}{1}', text, filter.sort === key ? (filter.asc ? t(', ascending') : t(', descending')) : '')}>
       {text}
     </button>
   );
@@ -84,21 +85,21 @@ export function ItemTable({ filter, label, onSort, emptyTitle, emptyText }: Prop
       <div className="table-meta" aria-live="polite">
         {query.error ? <span className="danger-text">{query.error}</span> : (
           <span>
-            {query.loading && query.total === 0 ? 'Procurando' : <><strong className="num">{formatCount(query.total)}</strong> {filter.kind === 'dir' ? (query.total === 1 ? 'pasta' : 'pastas') : query.total === 1 ? 'arquivo' : 'arquivos'} somando <strong className="num">{formatBytes(query.totalBytes)}</strong></>}
-            {query.capped && <span className="muted">. Mostrando os primeiros {formatCount(query.window)}; refine os filtros para ver o restante.</span>}
+            {query.loading && query.total === 0 ? t('Searching') : <><strong className="num">{formatCount(query.total)}</strong> {filter.kind === 'dir' ? (query.total === 1 ? t('folder') : t('folders')) : query.total === 1 ? t('file') : t('files')} {t('totaling')} <strong className="num">{formatBytes(query.totalBytes)}</strong></>}
+            {query.capped && <span className="muted">{t('. Showing the first')} {formatCount(query.window)}{t('; narrow the filters to see the rest.')}</span>}
           </span>
         )}
       </div>
       <div className="table-head row-grid" role="presentation">
         <span />
-        {sortButton('name', 'Nome')}
-        <span className="th">Local</span>
-        {sortButton('mtime', 'Modificado')}
-        {sortButton('size', app.logical ? 'Tamanho' : 'Em disco', true)}
+        {sortButton('name', t('Name'))}
+        <span className="th">{t('Location')}</span>
+        {sortButton('mtime', t('Modified'))}
+        {sortButton('size', app.logical ? t('Size') : t('On disk'), true)}
         <span />
       </div>
       {count === 0 && !query.loading && !query.error ? (
-        <Empty title={emptyTitle ?? 'Nada encontrado'}>{emptyText ?? 'Tente afrouxar os filtros.'}</Empty>
+        <Empty title={emptyTitle ?? t('Nothing found')}>{emptyText ?? t('Try loosening the filters.')}</Empty>
       ) : (
         <VirtualList
           count={count}
@@ -137,13 +138,13 @@ export function ItemTable({ filter, label, onSort, emptyTitle, emptyText }: Prop
                 onDoubleClick={() => (isDir ? app.openMap(item.id) : void api.reveal(item.id))}
               >
                 <label className="check-cell" onClick={(event) => event.stopPropagation()}>
-                  <input type="checkbox" checked={checked} onChange={() => toggle(item)} aria-label={`Marcar ${item.name} para exclusão`} />
+                  <input type="checkbox" checked={checked} onChange={() => toggle(item)} aria-label={t('Mark {0} for deletion', item.name)} />
                 </label>
                 <span className="name-cell" title={item.name}>
                   {isDir ? <Icon name="folder" size={14} /> : <CatDot cat={item.cat} />}
                   <span className="truncate">{item.name}</span>
-                  {item.flags & FLAG.hardlinkDup ? <span className="tag" title="Mesmo conteúdo em outro caminho. Não ocupa espaço extra.">link físico</span> : null}
-                  {item.flags & FLAG.cloud ? <span className="tag" title="Conteúdo guardado na nuvem. Não ocupa este tamanho no disco.">na nuvem</span> : null}
+                  {item.flags & FLAG.hardlinkDup ? <span className="tag" title={t('Same content at another path. Takes up no extra space.')}>{t('hard link')}</span> : null}
+                  {item.flags & FLAG.cloud ? <span className="tag" title={t('Content stored in the cloud. It does not take up this much space on disk.')}>{t('in the cloud')}</span> : null}
                 </span>
                 <span className="path-cell truncate-start" title={item.dir}><bdi>{item.dir}</bdi></span>
                 <span className="muted num">{formatDate(item.mtime)}</span>
@@ -152,7 +153,7 @@ export function ItemTable({ filter, label, onSort, emptyTitle, emptyText }: Prop
                   {formatBytes(value)}
                 </span>
                 <span className="row-actions">
-                  <IconButton icon="reveal" label="Mostrar no Explorador" onClick={() => void api.reveal(item.id)} />
+                  <IconButton icon="reveal" label={t('Show in File Explorer')} onClick={() => void api.reveal(item.id)} />
                 </span>
               </div>
             );

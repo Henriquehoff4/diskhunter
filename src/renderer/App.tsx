@@ -14,17 +14,18 @@ import { OverviewView } from './views/OverviewView';
 import { ReportsView } from './views/ReportsView';
 import { SettingsView } from './views/SettingsView';
 import { useApp, type View } from './state';
+import { t } from '../shared/i18n';
 
 const NAV: { view: View; label: string; icon: string; needsScan?: boolean }[] = [
-  { view: 'home', label: 'Discos', icon: 'home' },
-  { view: 'overview', label: 'Visão geral', icon: 'overview', needsScan: true },
-  { view: 'map', label: 'Mapa do disco', icon: 'map', needsScan: true },
-  { view: 'explore', label: 'Maiores e busca', icon: 'explore', needsScan: true },
-  { view: 'cleanup', label: 'Limpeza', icon: 'cleanup', needsScan: true },
-  { view: 'duplicates', label: 'Duplicatas', icon: 'duplicates', needsScan: true },
-  { view: 'models', label: 'Modelos de IA', icon: 'models', needsScan: true },
-  { view: 'growth', label: 'Crescimento', icon: 'growth' },
-  { view: 'reports', label: 'Relatórios', icon: 'reports' },
+  { view: 'home', label: t('Disks'), icon: 'home' },
+  { view: 'overview', label: t('Overview'), icon: 'overview', needsScan: true },
+  { view: 'map', label: t('Disk map'), icon: 'map', needsScan: true },
+  { view: 'explore', label: t('Largest and search'), icon: 'explore', needsScan: true },
+  { view: 'cleanup', label: t('Cleanup'), icon: 'cleanup', needsScan: true },
+  { view: 'duplicates', label: t('Duplicates'), icon: 'duplicates', needsScan: true },
+  { view: 'models', label: t('AI models'), icon: 'models', needsScan: true },
+  { view: 'growth', label: t('Growth'), icon: 'growth' },
+  { view: 'reports', label: t('Reports'), icon: 'reports' },
 ];
 
 function Sidebar() {
@@ -35,7 +36,7 @@ function Sidebar() {
     models: app.models ? formatBytes(app.models.bytes) : undefined,
   };
   return (
-    <nav className="sidebar" aria-label="Principal">
+    <nav className="sidebar" aria-label={t('Main')}>
       <div className="brand">
         <Mark />
         <span className="brand-name">DiskHunter</span>
@@ -43,7 +44,7 @@ function Sidebar() {
       {app.summary && (
         <div className="scope" title={app.summary.path}>
           <span className="scope-path truncate">{app.summary.path}</span>
-          <span className="scope-size num">{formatBytes(app.logical ? app.summary.size : app.summary.alloc)}{app.summary.cancelled ? ', incompleta' : ''}</span>
+          <span className="scope-size num">{formatBytes(app.logical ? app.summary.size : app.summary.alloc)}{app.summary.cancelled ? t(', incomplete') : ''}</span>
         </div>
       )}
       <ul className="nav-list">
@@ -63,7 +64,7 @@ function Sidebar() {
       </ul>
       <button type="button" className={`nav-item nav-bottom${app.view === 'settings' ? ' is-current' : ''}`} aria-current={app.view === 'settings' ? 'page' : undefined} onClick={() => app.go('settings')}>
         <Icon name="settings" />
-        <span className="nav-label">Ajustes</span>
+        <span className="nav-label">{t('Settings')}</span>
       </button>
     </nav>
   );
@@ -111,8 +112,8 @@ function TopBar() {
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Procurar por nome, como relatório ou *.iso"
-          aria-label="Procurar arquivos e pastas"
+          placeholder={t('Search by name, such as report or *.iso')}
+          aria-label={t('Search files and folders')}
           disabled={!app.summary}
         />
         <kbd>Ctrl K</kbd>
@@ -128,11 +129,11 @@ function Selection() {
   let bytes = 0;
   for (const item of app.marked.values()) bytes += item.bytes;
   return (
-    <div className="selection-bar" role="region" aria-label="Itens marcados">
-      <span><strong className="num">{plural(count, 'item marcado', 'itens marcados')}</strong> somando <strong className="num">{formatBytes(bytes)}</strong></span>
+    <div className="selection-bar" role="region" aria-label={t('Marked items')}>
+      <span><strong className="num">{plural(count, t('marked item'), t('marked items'))}</strong> {t('totaling')} <strong className="num">{formatBytes(bytes)}</strong></span>
       <span className="selection-actions">
-        <button type="button" className="button" onClick={app.clearMarks}>Limpar seleção</button>
-        <button type="button" className="button is-primary" onClick={() => app.setReviewOpen(true)}>Revisar e excluir</button>
+        <button type="button" className="button" onClick={app.clearMarks}>{t('Clear selection')}</button>
+        <button type="button" className="button is-primary" onClick={() => app.setReviewOpen(true)}>{t('Review and delete')}</button>
       </span>
     </div>
   );
@@ -145,7 +146,7 @@ function Toasts() {
       {app.toasts.map((toast) => (
         <div key={toast.id} className={`toast${toast.tone === 'error' ? ' is-error' : ''}`}>
           <span>{toast.text}</span>
-          <IconButton icon="close" label="Dispensar" onClick={() => app.dismissToast(toast.id)} />
+          <IconButton icon="close" label={t('Dismiss')} onClick={() => app.dismissToast(toast.id)} />
         </div>
       ))}
     </div>

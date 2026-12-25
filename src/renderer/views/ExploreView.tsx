@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY_NAMES, formatBytes, parseSize } from '../../shared/format';
+import { categoryName, formatBytes, parseSize } from '../../shared/format';
 import type { Item, QueryFilter, StatsPayload } from '../../shared/types';
 import { ItemTable } from '../components/ItemTable';
 import { CatDot, IconButton, useDebounced } from '../components/ui';
 import { api, useApp } from '../state';
+import { t } from '../../shared/i18n';
 
 const toUnix = (value: string, endOfDay = false): number | undefined => {
   if (!value) return undefined;
@@ -91,51 +92,51 @@ export function ExploreView() {
   return (
     <div className="explore-page">
       <div className="explore-head">
-        <h1 className="page-title">Maiores e busca</h1>
-        <div className="tabs" role="tablist" aria-label="Tipo de item">
-          <button type="button" role="tab" aria-selected={filter.kind !== 'dir'} className={filter.kind !== 'dir' ? 'is-on' : ''} onClick={() => set({ kind: 'file', exts: filter.exts })}>Arquivos</button>
-          <button type="button" role="tab" aria-selected={filter.kind === 'dir'} className={filter.kind === 'dir' ? 'is-on' : ''} onClick={() => set({ kind: 'dir', exts: undefined, cats: undefined })}>Pastas</button>
+        <h1 className="page-title">{t('Largest and search')}</h1>
+        <div className="tabs" role="tablist" aria-label={t('Item type')}>
+          <button type="button" role="tab" aria-selected={filter.kind !== 'dir'} className={filter.kind !== 'dir' ? 'is-on' : ''} onClick={() => set({ kind: 'file', exts: filter.exts })}>{t('Files')}</button>
+          <button type="button" role="tab" aria-selected={filter.kind === 'dir'} className={filter.kind === 'dir' ? 'is-on' : ''} onClick={() => set({ kind: 'dir', exts: undefined, cats: undefined })}>{t('Folders')}</button>
         </div>
-        {hasFilters && <button type="button" className="link-button" onClick={clear}>Limpar filtros</button>}
+        {hasFilters && <button type="button" className="link-button" onClick={clear}>{t('Clear filters')}</button>}
       </div>
 
-      <form className="filters" onSubmit={(event) => event.preventDefault()} aria-label="Filtros">
+      <form className="filters" onSubmit={(event) => event.preventDefault()} aria-label={t('Filters')}>
         <label className="field">
-          <span>Extensões</span>
+          <span>{t('Extensions')}</span>
           <input className="input" value={exts} disabled={filter.kind === 'dir'} onChange={(event) => setExts(event.target.value)} placeholder="iso, mkv, zip" spellCheck={false} />
         </label>
         <label className="field field-small">
-          <span>Mínimo</span>
+          <span>{t('Minimum')}</span>
           <input className="input num" value={min} onChange={(event) => setMin(event.target.value)} placeholder="100 MB" aria-describedby="size-hint" />
         </label>
         <label className="field field-small">
-          <span>Máximo</span>
+          <span>{t('Maximum')}</span>
           <input className="input num" value={max} onChange={(event) => setMax(event.target.value)} placeholder="2 GB" aria-describedby="size-hint" />
         </label>
         <label className="field field-date">
-          <span>Modificado depois de</span>
+          <span>{t('Modified after')}</span>
           <input className="input" type="date" value={toDateInput(filter.after)} onChange={(event) => set({ after: toUnix(event.target.value) })} />
         </label>
         <label className="field field-date">
-          <span>Modificado antes de</span>
+          <span>{t('Modified before')}</span>
           <input className="input" type="date" value={toDateInput(filter.before)} onChange={(event) => set({ before: toUnix(event.target.value, true) })} />
         </label>
         <label className="field field-grow">
-          <span>{locationError ? 'Esta pasta não está na análise' : 'Dentro da pasta'}</span>
+          <span>{locationError ? t('This folder is not in the scan') : t('Inside the folder')}</span>
           <span className="input-with-action">
             <input className={`input${locationError ? ' is-invalid' : ''}`} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={app.summary?.path} spellCheck={false} title={withinItem?.name} aria-invalid={locationError} />
-            {location && <IconButton icon="close" label="Limpar pasta" onClick={() => setLocation('')} />}
+            {location && <IconButton icon="close" label={t('Clear folder')} onClick={() => setLocation('')} />}
           </span>
         </label>
-        <span id="size-hint" className="sr-only">Aceita KB, MB, GB e TB. Sem unidade, vale MB.</span>
+        <span id="size-hint" className="sr-only">{t('Accepts KB, MB, GB and TB. Without a unit, MB is used.')}</span>
       </form>
 
       {filter.kind !== 'dir' && (
-        <div className="chips" role="group" aria-label="Filtrar por tipo de arquivo">
+        <div className="chips" role="group" aria-label={t('Filter by file type')}>
           {categories.map((c) => (
             <button key={c.cat} type="button" className={`chip${filter.cats?.includes(c.cat) ? ' is-on' : ''}`} aria-pressed={Boolean(filter.cats?.includes(c.cat))} onClick={() => toggleCat(c.cat)}>
               <CatDot cat={c.cat} />
-              {CATEGORY_NAMES[c.cat]}
+              {categoryName(c.cat)}
               <span className="num muted">{formatBytes(c.bytes)}</span>
             </button>
           ))}

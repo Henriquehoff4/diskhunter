@@ -104,7 +104,7 @@ const launched = await (async () => {
   createFixture();
   mkdirSync(exportsDir);
   const app = await electron.launch({
-    args: [root],
+    args: [root, '--lang=pt-BR'],
     timeout: STEP_LIMIT,
     env: { ...process.env, DISKHUNTER_TEST: '1', DISKHUNTER_USER_DATA: userData, DISKHUNTER_EXPORT_DIR: exportsDir, DISKHUNTER_AUTO_CONFIRM: '1' },
   });

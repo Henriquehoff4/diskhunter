@@ -26,6 +26,7 @@ import {
 } from '../shared/types';
 import { DeletionService, nodeFileDeps } from './deletion';
 import { Engine } from './engine';
+import { language, setLocale, t } from '../shared/i18n';
 
 const GROUND = '#17171a';
 const TEST_MODE = !app.isPackaged && process.env.DISKHUNTER_TEST === '1';
@@ -96,16 +97,16 @@ function engineCommand(): { command: string; args: string[] } {
   if (app.isPackaged) return { command: path.join(process.resourcesPath, 'engine', 'diskhunter-engine.exe'), args: dataArgs };
   const root = app.getAppPath();
   const published = path.join(root, 'engine', 'publish', 'diskhunter-engine.exe');
-  const release = path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Release', 'net8.0', 'win-x64', 'diskhunter-engine.exe');
-  const debug = path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Debug', 'net8.0', 'win-x64', 'diskhunter-engine.exe');
+  const release = path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Release', 'net10.0', 'win-x64', 'diskhunter-engine.exe');
+  const debug = path.join(root, 'engine', 'DiskHunter.Engine', 'bin', 'Debug', 'net10.0', 'win-x64', 'diskhunter-engine.exe');
   const newest = [release, published, debug].find((candidate) => existsSync(candidate));
-  if (!newest) throw new Error('Motor não encontrado. Rode npm run build:engine.');
+  if (!newest) throw new Error(t('Engine not found. Run npm run build:engine.'));
   return { command: newest, args: dataArgs };
 }
 
 function startEngine(): void {
   const { command, args } = engineCommand();
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, DISKHUNTER_LANG: language() };
   if (TEST_MODE) env.DISKHUNTER_TEST = '1';
   else delete env.DISKHUNTER_TEST;
   engine = new Engine(command, args, env, (event: EngineEvent) => send('engine:event', event));
@@ -113,9 +114,9 @@ function startEngine(): void {
 }
 
 async function describe(id: number): Promise<NodeInfo> {
-  if (!Number.isInteger(id)) throw new Error('Item inválido.');
+  if (!Number.isInteger(id)) throw new Error(t('Invalid item.'));
   const [info] = await engine.call<NodeInfo[]>('node.info', { ids: [id] });
-  if (!info || info.gone) throw new Error('Este item não está mais na análise.');
+  if (!info || info.gone) throw new Error(t('This item is no longer in the scan.'));
   return info;
 }
 
@@ -145,7 +146,7 @@ async function readHistory(): Promise<HistoryEntry[]> {
 async function buildPreview(id: number): Promise<PreviewInfo> {
   const info = await describe(id);
   if ((info.flags & (FLAG.dir | FLAG.link)) !== 0) return { kind: 'none' };
-  if ((info.flags & FLAG.cloud) !== 0) return { kind: 'none', reason: 'Está só na nuvem. Abrir baixaria o arquivo.' };
+  if ((info.flags & FLAG.cloud) !== 0) return { kind: 'none', reason: t('It is only in the cloud. Opening it would download the file.') };
   const ext = info.ext.toLowerCase();
   const url = `dhpreview://file/${id}`;
   if (IMAGE_EXTS.has(ext)) return { kind: 'image', url };
@@ -159,7 +160,7 @@ async function buildPreview(id: number): Promise<PreviewInfo> {
     }
     if (VIDEO_EXTS.has(ext)) return { kind: 'video', url, thumb };
     if (thumb) return { kind: 'image', thumb };
-    return { kind: 'none', reason: 'O Windows não gerou uma miniatura para este arquivo.' };
+    return { kind: 'none', reason: t('Windows did not create a thumbnail for this file.') };
   }
   return { kind: 'none' };
 }
@@ -167,10 +168,10 @@ async function buildPreview(id: number): Promise<PreviewInfo> {
 async function exportReport(format: ReportFormat): Promise<{ path: string } | null> {
   if (!win) return null;
   const summary = await engine.call<ScanSummary | null>('scan.summary');
-  if (!summary) throw new Error('Faça uma análise antes de exportar.');
+  if (!summary) throw new Error(t('Scan something before exporting.'));
   const stamp = new Date().toISOString().slice(0, 10);
   const defaultName = `diskhunter-${summary.path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${stamp}.${format}`;
-  const filters = { html: { name: 'Página HTML', extensions: ['html'] }, csv: { name: 'Planilha CSV', extensions: ['csv'] }, json: { name: 'JSON', extensions: ['json'] } };
+  const filters = { html: { name: t('HTML page'), extensions: ['html'] }, csv: { name: t('CSV spreadsheet'), extensions: ['csv'] }, json: { name: 'JSON', extensions: ['json'] } };
   const target = TEST_MODE && process.env.DISKHUNTER_EXPORT_DIR
     ? path.join(process.env.DISKHUNTER_EXPORT_DIR, defaultName)
     : (await dialog.showSaveDialog(win, { defaultPath: defaultName, filters: [filters[format]] })).filePath;
@@ -191,14 +192,14 @@ async function exportReport(format: ReportFormat): Promise<{ path: string } | nu
 }
 
 function relaunchAsAdmin(): Promise<{ ok: boolean; reason?: string }> {
-  if (!app.isPackaged) return Promise.resolve({ ok: false, reason: 'Disponível só no aplicativo instalado.' });
+  if (!app.isPackaged) return Promise.resolve({ ok: false, reason: t('Only available in the installed app.') });
   return new Promise((resolve) => {
     const exe = app.getPath('exe').replace(/['\u2018\u2019\u201a\u201b]/g, "''");
     app.releaseSingleInstanceLock();
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Start-Process -FilePath '${exe}' -Verb RunAs`], { windowsHide: true }, (error) => {
       if (error) {
         app.requestSingleInstanceLock();
-        resolve({ ok: false, reason: 'O Windows não concedeu a permissão.' });
+        resolve({ ok: false, reason: t('Windows did not grant permission.') });
         return;
       }
       resolve({ ok: true });
@@ -210,13 +211,13 @@ function relaunchAsAdmin(): Promise<{ ok: boolean; reason?: string }> {
 function registerIpc(): void {
   ipcMain.handle('app:info', (): AppInfo => ({ version: app.getVersion(), isAdmin, isPackaged: app.isPackaged, engineReady: engine.ready, testMode: TEST_MODE }));
   ipcMain.handle('engine:call', (_event, cmd: unknown, args: unknown, slot: unknown) => {
-    if (typeof cmd !== 'string' || !ALLOWED_COMMANDS.has(cmd)) throw new Error('Comando não permitido.');
+    if (typeof cmd !== 'string' || !ALLOWED_COMMANDS.has(cmd)) throw new Error(t('Command not allowed.'));
     const payload = args !== null && typeof args === 'object' ? args : {};
     return engine.call(cmd, payload, typeof slot === 'string' ? slot : undefined, LONG_COMMANDS.has(cmd) ? 300000 : 120000);
   });
   ipcMain.handle('dialog:folder', async () => {
     if (!win) return null;
-    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Escolha a pasta para analisar' });
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: t('Choose the folder to scan') });
     return result.canceled ? null : result.filePaths[0];
   });
   ipcMain.handle('settings:get', () => settings);
@@ -244,7 +245,7 @@ function registerIpc(): void {
     }
     if (!canOpenDirectly(info.ext)) {
       shell.showItemInFolder(info.path);
-      return { ok: false, reason: 'Por segurança, programas e scripts são mostrados no Explorador em vez de executados.' };
+      return { ok: false, reason: t('For safety, programs and scripts are shown in File Explorer instead of being run.') };
     }
     const error = await shell.openPath(info.path);
     return error ? { ok: false, reason: error } : { ok: true };
@@ -254,11 +255,11 @@ function registerIpc(): void {
   });
   ipcMain.handle('item:preview', (_event, id: number) => buildPreview(id));
   ipcMain.handle('delete:plan', (_event, request: DeleteRequest) => {
-    if (!request || !Array.isArray(request.ids)) throw new Error('Seleção inválida.');
+    if (!request || !Array.isArray(request.ids)) throw new Error(t('Invalid selection.'));
     return deletion.plan({ ids: request.ids, keep: request.keep, permanent: request.permanent === true });
   });
   ipcMain.handle('delete:run', (_event, token: unknown) => {
-    if (typeof token !== 'string') throw new Error('Confirmação inválida.');
+    if (typeof token !== 'string') throw new Error(t('Invalid confirmation.'));
     return deletion.run(token, confirmPermanent, (progress) => send('delete:progress', progress));
   });
   ipcMain.handle('delete:cancel', () => deletion.cancel());
@@ -267,7 +268,7 @@ function registerIpc(): void {
     spawn('explorer.exe', ['shell:RecycleBinFolder'], { detached: true, stdio: 'ignore' }).unref();
   });
   ipcMain.handle('report:export', (_event, format: ReportFormat) => {
-    if (format !== 'html' && format !== 'csv' && format !== 'json') throw new Error('Formato inválido.');
+    if (format !== 'html' && format !== 'csv' && format !== 'json') throw new Error(t('Invalid format.'));
     return exportReport(format);
   });
   ipcMain.handle('app:admin', () => relaunchAsAdmin());
@@ -278,10 +279,10 @@ async function confirmPermanent(plan: DeletePlan): Promise<boolean> {
   if (!win) return false;
   const result = await dialog.showMessageBox(win, {
     type: 'warning',
-    title: 'Excluir permanentemente',
-    message: `${plan.allowed} ${plan.allowed === 1 ? 'item será apagado' : 'itens serão apagados'} sem passar pela Lixeira. Não há como recuperar.`,
+    title: t('Delete permanently'),
+    message: plan.allowed === 1 ? t('1 item will be deleted without going to the Recycle Bin. It cannot be recovered.') : t('{0} items will be deleted without going to the Recycle Bin. They cannot be recovered.', plan.allowed),
     detail: plan.entries.filter((entry) => entry.status === 'ok').slice(0, 8).map((entry) => entry.path).join('\n'),
-    buttons: ['Cancelar', 'Excluir permanentemente'],
+    buttons: [t('Cancel'), t('Delete permanently')],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
@@ -343,6 +344,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
+  setLocale(app.getLocale());
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   loadSettings();

@@ -1,8 +1,8 @@
 {
   "name": "diskhunter",
   "productName": "DiskHunter",
-  "version": "1.0.0",
-  "description": "Analise, organize e recupere espaço em discos no Windows.",
+  "version": "1.1.0",
+  "description": "Scan, organize and recover disk space on Windows.",
   "private": true,
   "license": "MIT",
   "main": "dist-electron/main/main.js",
