@@ -265,6 +265,17 @@ await step('limpeza com recomendações', async () => {
   await page.locator('.rec-toggle').first().click();
   await page.waitForSelector('.rec-items li');
   await shot('05-limpeza');
+  await resize(1040, 680);
+  await page.locator('.rec-item').first().click();
+  await page.waitForSelector('.inspector');
+  const fits = await page.locator('.rec-head .button[aria-pressed]').evaluateAll((buttons) =>
+    buttons.length > 0 && buttons.every((button) => {
+      const panel = button.closest('.page');
+      return button.getBoundingClientRect().right <= panel.getBoundingClientRect().left + panel.clientWidth;
+    }));
+  check('Seleção visível com os detalhes abertos na janela mínima', fits);
+  await page.locator('.inspector .icon-button[aria-label="Fechar detalhes"]').click();
+  await resize(1440, 900);
 });
 
 await step('modelos de IA lidos do cabeçalho', async () => {
